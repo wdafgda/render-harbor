@@ -1,0 +1,63 @@
+#!/bin/sh
+set -e
+: "${UUID:?set UUID env var}"
+: "${FEED_TOKEN:?set FEED_TOKEN env var}"
+PORT="${PORT:-10000}"
+HOST="${RENDER_EXTERNAL_HOSTNAME:-localhost}"
+mkdir -p /tmp/lists /tmp/feed
+for f in /etc/app/seeds/*.yaml; do cp "$f" "/tmp/lists/$(basename "$f")"; done
+sed "s/__UUID__/$UUID/g" /etc/app/core.yaml.tmpl > /tmp/core.yaml
+# generate subscription feed for this host
+: > /tmp/feed/list.txt
+for cc in jp kr tw hk us gb au vn th; do
+  CC=$(echo "$cc" | tr a-z A-Z)
+  echo "vless://$UUID@$HOST:443?encryption=none&security=tls&sni=$HOST&fp=chrome&type=ws&host=$HOST&path=%2Fch%2F$cc#$CC-Home-render" >> /tmp/feed/list.txt
+done
+base64 /tmp/feed/list.txt | tr -d '\n' > /tmp/feed/list.b64
+cat > /tmp/edge.conf <<EOF
+{
+	auto_https off
+	admin off
+}
+:$PORT {
+	handle /feed-$FEED_TOKEN {
+		root * /tmp/feed
+		rewrite * /list.b64
+		header Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+	handle /ch/jp {
+		reverse_proxy 127.0.0.1:18100
+	}
+	handle /ch/kr {
+		reverse_proxy 127.0.0.1:18101
+	}
+	handle /ch/tw {
+		reverse_proxy 127.0.0.1:18102
+	}
+	handle /ch/hk {
+		reverse_proxy 127.0.0.1:18103
+	}
+	handle /ch/us {
+		reverse_proxy 127.0.0.1:18104
+	}
+	handle /ch/gb {
+		reverse_proxy 127.0.0.1:18105
+	}
+	handle /ch/au {
+		reverse_proxy 127.0.0.1:18106
+	}
+	handle /ch/vn {
+		reverse_proxy 127.0.0.1:18107
+	}
+	handle /ch/th {
+		reverse_proxy 127.0.0.1:18108
+	}
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond "<!doctype html><html><head><meta charset=utf-8><title>Harbor</title></head><body><h1>Harbor</h1><p>Service is running.</p></body></html>" 200
+	}
+}
+EOF
+GOMEMLIMIT=280MiB /usr/local/bin/core -d /tmp -f /tmp/core.yaml &
+exec env GOMEMLIMIT=64MiB /usr/local/bin/edge run --config /tmp/edge.conf --adapter caddyfile
