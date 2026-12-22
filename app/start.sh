@@ -3,7 +3,18 @@ set -e
 : "${UUID:?set UUID env var}"
 : "${FEED_TOKEN:?set FEED_TOKEN env var}"
 PORT="${PORT:-10000}"
-HOST="${RENDER_EXTERNAL_HOSTNAME:-localhost}"
+# Public hostname for subscription links. Set PUBLIC_HOST on platforms that
+# do not inject one (e.g. Hoskes: PUBLIC_HOST=render-harbor.cloud.hoskes.com).
+# Render injects RENDER_EXTERNAL_HOSTNAME automatically.
+HOST="${PUBLIC_HOST:-${RENDER_EXTERNAL_HOSTNAME:-${RAILWAY_PUBLIC_DOMAIN:-${KOYEB_PUBLIC_DOMAIN:-}}}}"
+if [ -z "$HOST" ] && [ -n "${FLY_APP_NAME:-}" ]; then HOST="$FLY_APP_NAME.fly.dev"; fi
+# normalize: strip scheme, path, port, trailing dot/slash
+HOST=$(printf '%s' "$HOST" | sed -e 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##' -e 's#/.*$##' -e 's#:[0-9]*$##' -e 's#\.$##')
+if [ -z "$HOST" ]; then
+  echo "WARNING: no PUBLIC_HOST / platform hostname set; subscription links will use localhost and will NOT work. Set PUBLIC_HOST to this service's public domain." >&2
+  HOST="localhost"
+fi
+echo "subscription host: $HOST"
 mkdir -p /tmp/lists /tmp/feed
 for f in /etc/app/seeds/*.yaml; do cp "$f" "/tmp/lists/$(basename "$f")"; done
 sed "s/__UUID__/$UUID/g" /etc/app/core.yaml.tmpl > /tmp/core.yaml
