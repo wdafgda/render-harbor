@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: harbor
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: UUID
+        sync: false
+      - key: FEED_TOKEN
+        sync: false
