@@ -27,6 +27,7 @@ CLOUD_HINTS = (
     "microsoft", "azure", "ovh", "hetzner", "digitalocean", "vultr",
     "linode", "xtom", "oracle", "alibaba", "tencent", "vps", "server",
     "choopa", "m247", "datacamp", "leaseweb", "contabo",
+    "university", "academic", "softether", "institute", "college",
 )
 
 
@@ -41,6 +42,8 @@ def geo_ok(ip, cc):
     try:
         info = json.loads(fetch("https://ipinfo.io/%s/json" % ip, 5))
     except Exception:
+        return False
+    if ip.startswith("219.100.37."):
         return False
     if (info.get("country") or "").lower() != cc:
         return False
@@ -90,8 +93,8 @@ def build_proxy(cc, idx, server, fields):
 def rank(server):
     probe = (server.get("vpn_probe") or {}).get("status")
     return (
-        1 if server.get("present_in_latest_source") else 0,
         2 if probe == "verified" else (0 if probe == "failed" else 1),
+        1 if server.get("present_in_latest_source") else 0,
         server.get("last_seen_at") or "",
     )
 
