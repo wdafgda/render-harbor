@@ -11,6 +11,7 @@ import base64
 import json
 import os
 import re
+import socket
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +22,7 @@ CONFIG_BASE = ("https://raw.githubusercontent.com/GeorgeXie2333/"
                "vpngate-list-mirror/main/")
 COUNTRIES = ["jp", "kr", "tw", "hk", "us", "gb", "au", "vn", "th"]
 MAX_PER_COUNTRY = 12
-MAX_CANDIDATES = 30
+MAX_CANDIDATES = 40
 CLOUD_HINTS = (
     "cloud", "hosting", "data center", "datacenter", "amazon", "google",
     "microsoft", "azure", "ovh", "hetzner", "digitalocean", "vultr",
@@ -49,6 +50,18 @@ def geo_ok(ip, cc):
         return False
     org = (info.get("org") or "").lower()
     return not any(h in org for h in CLOUD_HINTS)
+
+
+def tcp_open(host, port):
+    s = socket.socket()
+    s.settimeout(4)
+    try:
+        s.connect((host, int(port)))
+        return True
+    except Exception:
+        return False
+    finally:
+        s.close()
 
 
 def parse_ovpn(text):
@@ -121,6 +134,12 @@ def main(out_dir):
                 fields = parse_ovpn(text)
                 if not all(k in fields for k in
                            ("remote", "ca", "cert", "key")):
+                    return None
+                proto = fields.get("proto", "tcp").lower()
+                remote = fields["remote"].split()
+                if not proto.startswith("tcp"):
+                    return None
+                if not tcp_open(remote[0], remote[1]):
                     return None
                 return (server, fields)
             except Exception:
