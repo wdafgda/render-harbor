@@ -15,13 +15,13 @@ import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-POOL_URL = ("https://cdn.jsdelivr.net/gh/GeorgeXie2333/"
-            "vpngate-list-mirror@latest/pool/servers.json")
-CONFIG_BASE = ("https://cdn.jsdelivr.net/gh/GeorgeXie2333/"
-               "vpngate-list-mirror@latest/")
+POOL_URL = ("https://raw.githubusercontent.com/GeorgeXie2333/"
+            "vpngate-list-mirror/main/pool/servers.json")
+CONFIG_BASE = ("https://raw.githubusercontent.com/GeorgeXie2333/"
+               "vpngate-list-mirror/main/")
 COUNTRIES = ["jp", "kr", "tw", "hk", "us", "gb", "au", "vn", "th"]
-MAX_PER_COUNTRY = 8
-MAX_CANDIDATES = 18
+MAX_PER_COUNTRY = 12
+MAX_CANDIDATES = 30
 CLOUD_HINTS = (
     "cloud", "hosting", "data center", "datacenter", "amazon", "google",
     "microsoft", "azure", "ovh", "hetzner", "digitalocean", "vultr",
