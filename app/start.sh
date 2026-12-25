@@ -73,5 +73,5 @@ cat > /tmp/edge.conf <<EOF
 	}
 }
 EOF
-GOMEMLIMIT=280MiB /usr/local/bin/core -d /tmp -f /tmp/core.yaml &
-exec env GOMEMLIMIT=64MiB /usr/local/bin/edge run --config /tmp/edge.conf --adapter caddyfile
+GOMEMLIMIT=100MiB /usr/local/bin/core -d /tmp -f /tmp/core.yaml &
+exec env GOMEMLIMIT=32MiB /usr/local/bin/edge run --config /tmp/edge.conf --adapter caddyfile
