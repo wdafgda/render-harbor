@@ -12,7 +12,9 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,8 +23,8 @@ POOL_URL = ("https://raw.githubusercontent.com/GeorgeXie2333/"
 CONFIG_BASE = ("https://raw.githubusercontent.com/GeorgeXie2333/"
                "vpngate-list-mirror/main/")
 COUNTRIES = ["jp", "kr", "tw", "hk", "us", "gb", "au", "vn", "th"]
-MAX_PER_COUNTRY = 12
-MAX_CANDIDATES = 40
+MAX_PER_COUNTRY = 6
+MAX_CANDIDATES = 16
 CLOUD_HINTS = (
     "cloud", "hosting", "data center", "datacenter", "amazon", "google",
     "microsoft", "azure", "ovh", "hetzner", "digitalocean", "vultr",
@@ -113,52 +115,88 @@ def rank(server):
     )
 
 
-FALLBACK_URL = ("https://raw.githubusercontent.com/Au1rxx/"
-                "free-vpn-subscriptions/main/output/by-country/clash-%s.yaml")
+def verify_exits(cc, proxies):
+    """Actually dial through each candidate and check the exit IP.
 
-def fallback_proxies(cc):
-    """Datacenter fallback from a public hourly-verified proxy list.
-
-    Only used when no residential upstream is reachable (TW/HK).
-    Keeps ss/vless/trojan entries whose server geolocates to cc and
-    whose TCP port answers from here.
+    Keeps only exits whose country matches, hosting=false, and whose
+    org/ASN is not an obvious datacenter. Unverifiable candidates are
+    dropped. Non-proxy-flagged exits rank first.
     """
-    try:
-        text = fetch(FALLBACK_URL % cc.upper(), 20).decode("utf-8", "ignore")
-    except Exception:
+    if not proxies:
         return []
-    blocks = re.split(r"\n\s*-\s+", text)
-    out = []
-    for block in blocks[1:]:
-        fields = {}
-        lines = []
-        for line in block.splitlines():
-            m = re.match(r"\s*([a-zA-Z-]+):\s*(.*)$", line)
-            if not m:
+    names = []
+    for block in proxies:
+        m = re.search(r"name: (\S+)", block)
+        names.append(m.group(1) if m else "?")
+    cfg = (
+        "mixed-port: 17891\n"
+        "external-controller: 127.0.0.1:19091\n"
+        "mode: rule\n"
+        "log-level: silent\n"
+        "proxies:\n" + "\n".join(proxies) + "\n"
+        "proxy-groups:\n"
+        "  - name: VERIFY\n"
+        "    type: select\n"
+        "    proxies: [%s]\n"
+        "rules:\n"
+        "  - MATCH,VERIFY\n" % ", ".join(names)
+    )
+    with open("/tmp/verify-core.yaml", "w") as fh:
+        fh.write(cfg)
+    core = "/usr/local/bin/core"
+    if not os.path.exists(core):
+        print("seed refresh: %s no core binary to verify exits" % cc)
+        return []
+    proc = subprocess.Popen(
+        [core, "-d", "/tmp", "-f", "/tmp/verify-core.yaml"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    qualified = []
+    try:
+        time.sleep(2)
+        for block, name in zip(proxies, names):
+            if len(qualified) >= MAX_PER_COUNTRY:
+                break
+            try:
+                req = urllib.request.Request(
+                    "http://127.0.0.1:19091/proxies/VERIFY",
+                    data=json.dumps({"name": name}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="PUT")
+                urllib.request.urlopen(req, timeout=5).read()
+            except Exception:
                 continue
-            key, val = m.group(1), m.group(2).strip()
-            fields[key] = val
-            if key != "name":
-                lines.append("    %s: %s" % (key, val))
-        if fields.get("type") not in ("ss", "vless", "trojan", "vmess", "hysteria2"):
-            continue
-        server, port = fields.get("server"), fields.get("port")
-        if not server or not port or not port.isdigit():
-            continue
+            try:
+                out = subprocess.run(
+                    ["curl", "-s", "--max-time", "10",
+                     "-x", "socks5h://127.0.0.1:17891",
+                     "http://ip-api.com/json/?fields=status,query,"
+                     "countryCode,org,as,hosting,proxy"],
+                    capture_output=True, timeout=15)
+                info = json.loads(out.stdout.decode("utf-8", "ignore"))
+            except Exception:
+                continue
+            if info.get("status") != "success":
+                continue
+            if (info.get("countryCode") or "").lower() != cc:
+                continue
+            if info.get("hosting"):
+                continue
+            org = ((info.get("org") or "") + " " +
+                   (info.get("as") or "")).lower()
+            if any(h in org for h in CLOUD_HINTS):
+                continue
+            qualified.append((1 if info.get("proxy") else 0, block))
+            print("seed refresh: %s exit ok %s %s proxy=%s" % (
+                cc, info.get("query"), info.get("org"),
+                bool(info.get("proxy"))))
+    finally:
+        proc.terminate()
         try:
-            ip = socket.gethostbyname(server)
-            info = json.loads(fetch("https://ipwho.is/%s" % ip, 5))
+            proc.wait(timeout=5)
         except Exception:
-            continue
-        if (info.get("country_code") or "").lower() != cc:
-            continue
-        if fields.get("type") != "hysteria2" and not tcp_open(server, port):
-            continue
-        out.append("  - name: %s-F%d-%s\n%s" % (
-            cc.upper(), len(out) + 1, server, "\n".join(lines)))
-        if len(out) >= 8:
-            break
-    return out
+            proc.kill()
+    qualified.sort(key=lambda item: item[0])
+    return [block for _, block in qualified]
 
 
 def main(out_dir):
@@ -207,19 +245,18 @@ def main(out_dir):
             results = list(pool_exec.map(try_one, candidates))
         proxies = [build_proxy(cc, i + 1, server, fields)
                    for i, (server, fields) in enumerate(
-                       [r for r in results if r][:MAX_PER_COUNTRY])]
-        if not proxies:
-            proxies = fallback_proxies(cc)
-            if proxies:
-                print("seed refresh: %s -> %d fallback upstreams"
-                      % (cc, len(proxies)))
+                       [r for r in results if r])]
+        proxies = verify_exits(cc, proxies)
         if proxies:
             path = os.path.join(out_dir, cc + ".yaml")
             with open(path, "w") as fh:
                 fh.write("proxies:\n" + "\n".join(proxies) + "\n")
             print("seed refresh: %s -> %d upstreams" % (cc, len(proxies)))
         else:
-            print("seed refresh: %s kept bundled seeds" % cc)
+            path = os.path.join(out_dir, cc + ".yaml")
+            with open(path, "w") as fh:
+                fh.write("proxies: []\n")
+            print("seed refresh: %s no qualified residential upstream" % cc)
     return 0
 
 

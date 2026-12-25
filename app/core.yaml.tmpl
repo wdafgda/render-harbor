@@ -184,6 +184,7 @@ proxy-providers:
 proxy-groups:
   - name: HOME-JP
     type: url-test
+    empty-fallback: REJECT
     use:
       - jp
     url: "http://cp.cloudflare.com/generate_204"
@@ -192,6 +193,7 @@ proxy-groups:
     lazy: false
   - name: HOME-KR
     type: url-test
+    empty-fallback: REJECT
     use:
       - kr
     url: "http://cp.cloudflare.com/generate_204"
@@ -200,6 +202,7 @@ proxy-groups:
     lazy: false
   - name: HOME-TW
     type: url-test
+    empty-fallback: REJECT
     use:
       - tw
     url: "http://cp.cloudflare.com/generate_204"
@@ -208,6 +211,7 @@ proxy-groups:
     lazy: false
   - name: HOME-HK
     type: url-test
+    empty-fallback: REJECT
     use:
       - hk
     url: "http://cp.cloudflare.com/generate_204"
@@ -216,6 +220,7 @@ proxy-groups:
     lazy: false
   - name: HOME-US
     type: url-test
+    empty-fallback: REJECT
     use:
       - us
     url: "http://cp.cloudflare.com/generate_204"
@@ -224,6 +229,7 @@ proxy-groups:
     lazy: false
   - name: HOME-GB
     type: url-test
+    empty-fallback: REJECT
     use:
       - gb
     url: "http://cp.cloudflare.com/generate_204"
@@ -232,6 +238,7 @@ proxy-groups:
     lazy: false
   - name: HOME-AU
     type: url-test
+    empty-fallback: REJECT
     use:
       - au
     url: "http://cp.cloudflare.com/generate_204"
@@ -240,6 +247,7 @@ proxy-groups:
     lazy: false
   - name: HOME-VN
     type: url-test
+    empty-fallback: REJECT
     use:
       - vn
     url: "http://cp.cloudflare.com/generate_204"
@@ -248,6 +256,7 @@ proxy-groups:
     lazy: false
   - name: HOME-TH
     type: url-test
+    empty-fallback: REJECT
     use:
       - th
     url: "http://cp.cloudflare.com/generate_204"
