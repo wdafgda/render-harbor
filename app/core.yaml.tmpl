@@ -106,8 +106,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   kr:
     type: file
@@ -115,8 +115,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   tw:
     type: file
@@ -124,8 +124,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   hk:
     type: file
@@ -133,8 +133,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   us:
     type: file
@@ -142,8 +142,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   gb:
     type: file
@@ -151,8 +151,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   au:
     type: file
@@ -160,8 +160,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   vn:
     type: file
@@ -169,8 +169,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
   th:
     type: file
@@ -178,8 +178,8 @@ proxy-providers:
     health-check:
       enable: true
       url: http://www.gstatic.com/generate_204
-      interval: 30
-      timeout: 8000
+      interval: 120
+      timeout: 6000
       lazy: false
 proxy-groups:
   - name: HOME-JP
@@ -187,63 +187,72 @@ proxy-groups:
     use:
       - jp
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-KR
     type: url-test
     use:
       - kr
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-TW
     type: url-test
     use:
       - tw
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-HK
     type: url-test
     use:
       - hk
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-US
     type: url-test
     use:
       - us
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-GB
     type: url-test
     use:
       - gb
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-AU
     type: url-test
     use:
       - au
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-VN
     type: url-test
     use:
       - vn
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
   - name: HOME-TH
     type: url-test
     use:
       - th
     url: "http://www.gstatic.com/generate_204"
-    interval: 30
+    interval: 300
+    tolerance: 150
     lazy: false
 rules:
   - IN-NAME,in-jp,HOME-JP
