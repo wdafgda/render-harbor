@@ -115,6 +115,38 @@ def rank(server):
     )
 
 
+
+FALLBACK_URL = ("https://raw.githubusercontent.com/Au1rxx/"
+                "free-vpn-subscriptions/main/output/by-country/clash-%s.yaml")
+
+def fallback_candidates(cc):
+    """Extra datacenter candidates; they still must pass verify_exits."""
+    try:
+        text = fetch(FALLBACK_URL % cc.upper(), 20).decode("utf-8", "ignore")
+    except Exception:
+        return []
+    out = []
+    for block in re.split(r"\n\s*-\s+", text)[1:]:
+        fields, lines = {}, []
+        for line in block.splitlines():
+            m = re.match(r"\s*([a-zA-Z-]+):\s*(.*)$", line)
+            if not m:
+                continue
+            fields[m.group(1)] = m.group(2).strip()
+            if m.group(1) != "name":
+                lines.append("    %s: %s" % (m.group(1), m.group(2).strip()))
+        if fields.get("type") not in ("ss", "vless", "trojan", "vmess",
+                                      "hysteria2"):
+            continue
+        if not fields.get("server") or not (fields.get("port") or "").isdigit():
+            continue
+        out.append("  - name: %s-F%d-%s\n%s" % (
+            cc.upper(), len(out) + 1, fields["server"], "\n".join(lines)))
+        if len(out) >= 10:
+            break
+    return out
+
+
 def verify_exits(cc, proxies):
     """Actually dial through each candidate and check the exit IP.
 
@@ -179,16 +211,16 @@ def verify_exits(cc, proxies):
                 continue
             if (info.get("countryCode") or "").lower() != cc:
                 continue
-            if info.get("hosting"):
+            if info.get("proxy"):
                 continue
             org = ((info.get("org") or "") + " " +
                    (info.get("as") or "")).lower()
             if any(h in org for h in CLOUD_HINTS):
                 continue
-            qualified.append((1 if info.get("proxy") else 0, block))
-            print("seed refresh: %s exit ok %s %s proxy=%s" % (
+            qualified.append((1 if info.get("hosting") else 0, block))
+            print("seed refresh: %s exit ok %s %s hosting=%s" % (
                 cc, info.get("query"), info.get("org"),
-                bool(info.get("proxy"))))
+                bool(info.get("hosting"))))
     finally:
         proc.terminate()
         try:
@@ -246,7 +278,7 @@ def main(out_dir):
         proxies = [build_proxy(cc, i + 1, server, fields)
                    for i, (server, fields) in enumerate(
                        [r for r in results if r])]
-        proxies = verify_exits(cc, proxies)
+        proxies = verify_exits(cc, proxies + fallback_candidates(cc))
         if proxies:
             path = os.path.join(out_dir, cc + ".yaml")
             with open(path, "w") as fh:
