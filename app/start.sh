@@ -19,7 +19,7 @@ mkdir -p /tmp/lists /tmp/feed
 for f in /etc/app/seeds/*.yaml; do cp "$f" "/tmp/lists/$(basename "$f")"; done
 # Refresh upstreams from the public VPNGate rolling pool; bundled seeds
 # remain as fallback if the refresh fails or a country has no candidates.
-timeout 90 python3 /etc/app/refresh_seeds.py /tmp/lists || echo "seed refresh failed, using bundled seeds" >&2
+timeout 240 python3 /etc/app/refresh_seeds.py /tmp/lists || echo "seed refresh failed, using bundled seeds" >&2
 sed "s/__UUID__/$UUID/g" /etc/app/core.yaml.tmpl > /tmp/core.yaml
 # generate subscription feed for this host
 : > /tmp/feed/list.txt

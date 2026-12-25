@@ -41,14 +41,15 @@ def fetch(url, timeout=15):
 def geo_ok(ip, cc):
     """True if ipinfo places ip in cc and org is not obvious hosting."""
     try:
-        info = json.loads(fetch("https://ipinfo.io/%s/json" % ip, 5))
+        info = json.loads(fetch("https://ipwho.is/%s" % ip, 5))
     except Exception:
         return False
     if ip.startswith("219.100.37."):
         return False
-    if (info.get("country") or "").lower() != cc:
+    if (info.get("country_code") or "").lower() != cc:
         return False
-    org = (info.get("org") or "").lower()
+    conn = info.get("connection") or {}
+    org = ((conn.get("org") or "") + " " + (conn.get("isp") or "")).lower()
     return not any(h in org for h in CLOUD_HINTS)
 
 
@@ -112,6 +113,54 @@ def rank(server):
     )
 
 
+FALLBACK_URL = ("https://raw.githubusercontent.com/Au1rxx/"
+                "free-vpn-subscriptions/main/output/by-country/clash-%s.yaml")
+
+def fallback_proxies(cc):
+    """Datacenter fallback from a public hourly-verified proxy list.
+
+    Only used when no residential upstream is reachable (TW/HK).
+    Keeps ss/vless/trojan entries whose server geolocates to cc and
+    whose TCP port answers from here.
+    """
+    try:
+        text = fetch(FALLBACK_URL % cc.upper(), 20).decode("utf-8", "ignore")
+    except Exception:
+        return []
+    blocks = re.split(r"\n\s*-\s+", text)
+    out = []
+    for block in blocks[1:]:
+        fields = {}
+        lines = []
+        for line in block.splitlines():
+            m = re.match(r"\s*([a-zA-Z-]+):\s*(.*)$", line)
+            if not m:
+                continue
+            key, val = m.group(1), m.group(2).strip()
+            fields[key] = val
+            if key != "name":
+                lines.append("    %s: %s" % (key, val))
+        if fields.get("type") not in ("ss", "vless", "trojan", "vmess", "hysteria2"):
+            continue
+        server, port = fields.get("server"), fields.get("port")
+        if not server or not port or not port.isdigit():
+            continue
+        try:
+            ip = socket.gethostbyname(server)
+            info = json.loads(fetch("https://ipwho.is/%s" % ip, 5))
+        except Exception:
+            continue
+        if (info.get("country_code") or "").lower() != cc:
+            continue
+        if fields.get("type") != "hysteria2" and not tcp_open(server, port):
+            continue
+        out.append("  - name: %s-F%d-%s\n%s" % (
+            cc.upper(), len(out) + 1, server, "\n".join(lines)))
+        if len(out) >= 8:
+            break
+    return out
+
+
 def main(out_dir):
     try:
         pool = json.loads(fetch(POOL_URL, 30))
@@ -159,6 +208,11 @@ def main(out_dir):
         proxies = [build_proxy(cc, i + 1, server, fields)
                    for i, (server, fields) in enumerate(
                        [r for r in results if r][:MAX_PER_COUNTRY])]
+        if not proxies:
+            proxies = fallback_proxies(cc)
+            if proxies:
+                print("seed refresh: %s -> %d fallback upstreams"
+                      % (cc, len(proxies)))
         if proxies:
             path = os.path.join(out_dir, cc + ".yaml")
             with open(path, "w") as fh:
